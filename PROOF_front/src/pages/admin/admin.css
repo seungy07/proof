@@ -1,0 +1,59 @@
+/* 관리자 화면 (대시보드 · 기업 가입 승인 · 신고 처리) — 공통 pf- 스타일 위에 관리자 화면에만 쓰는 모양 */
+
+/* 대시보드 숫자 카드 */
+.adm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* 대시보드 다섯 칸 — 넓은 화면에서는 한 줄로 */
+@media (min-width: 1200px) { .adm-stats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.adm-stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
+.adm-stat.link { transition: border-color .15s, box-shadow .15s; }
+.adm-stat.link:hover { border-color: #0873b0; box-shadow: 0 2px 10px rgba(15, 58, 92, .08); }
+.adm-stat-label { font-size: 13px; color: #5f6c79; font-weight: 500; }
+.adm-stat-num { font-size: 32px; line-height: 1.1; color: var(--navy); }
+.adm-stat-num.none { color: var(--ink-3); }
+.adm-stat-num.warn { color: var(--yellow); }
+.adm-stat-num.danger { color: var(--red); }
+.adm-stat-sub { font-size: 12px; color: #5f6c79; }
+.adm-stat.link .adm-stat-sub { color: #0873b0; font-weight: 700; }
+.adm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; align-items: start; }
+.adm-two .pf-card + .pf-card { margin-top: 0; }
+.adm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.adm-card-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-mini { list-style: none; margin: 0; padding: 0; }
+.adm-mini li + li { border-top: 1px solid var(--line); }
+.adm-mini a { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-radius: 8px; }
+.adm-mini a:hover { background: var(--bg); }
+.adm-empty { margin: 0; padding: 32px 12px; text-align: center; color: #5f6c79; font-size: 13px; }
+
+/* 목록 · 상세 (왼쪽 목록은 남겨 두고 오른쪽 패널에 고른 항목을 집중해서 보여 준다) */
+.adm-master { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 20px; align-items: start; }
+.adm-master .pf-card + .pf-card { margin-top: 0; }
+.adm-list { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.adm-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 12px 14px; color: var(--ink); }
+.adm-item:hover { background: var(--bg); }
+.adm-item.on { border-color: #0873b0; background: #f4f9fd; }
+.adm-item .t, .adm-mini .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.adm-item .t b, .adm-mini .t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.adm-item .t small, .adm-mini .t small { font-size: 12px; color: #5f6c79; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-detail { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 18px; }
+.adm-detail .adm-card-head { margin-bottom: 0; }
+.adm-cert { display: flex; flex-direction: column; gap: 8px; }
+.adm-cert-view { height: 360px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); display: grid; place-items: center; overflow: hidden; }
+.adm-cert-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.adm-cert-view iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+.adm-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.adm-reject, .adm-handle { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
+.adm-reject .input, .adm-handle .input { min-height: 44px; }
+
+/* 푸시 보내기 */
+.adm-push { display: flex; flex-direction: column; gap: 10px; }
+.adm-push-targets { display: flex; flex-direction: column; gap: 6px; }
+.adm-push textarea.input { resize: vertical; min-height: 72px; }
+.adm-push-preview { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.adm-push-preview span:last-child { white-space: pre-wrap; word-break: break-word; }
+
+/* 서버 상태 (Grafana 대시보드를 화면 높이에 맞춰 넣는다. 대시보드 안에서 스크롤) */
+.adm-monitor { display: block; width: 100%; height: calc(100vh - 230px); min-height: 640px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.adm-monitor-off { display: flex; flex-direction: column; gap: 10px; }
+.adm-monitor-off p { margin: 0; }
+.adm-monitor-cmd { display: block; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; }
+.adm-monitor-wait { text-align: center; padding: 48px 24px; }
