@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "ProofApplication",
+      "request": "launch",
+      "mainClass": "com.proof.ProofApplication",
+      "cwd": "${workspaceFolder}/PROOF_back",
+      "classPaths": ["$Runtime", "!${workspaceFolder}/PROOF_back/bin/test"]
+    }
+  ]
+}

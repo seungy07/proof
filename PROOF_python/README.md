@@ -1,36 +1,99 @@
 # PROOF AI 서버
 
-PROOF의 AI 기능(RAG 검색, 자기소개서 피드백)을 담당하는 FastAPI 서버입니다.
-Spring 백엔드가 `X-Internal-Key` 헤더를 붙여 내부 API로 호출합니다.
+> 채용공고의 요건과 내 자료를 비교해 근거와 매칭률을 보여 주는 취업 준비 플랫폼, PROOF의 **FastAPI 서버**입니다.
 
-- Python 3.12, FastAPI
-- DB: PostgreSQL + pgvector (별도 벡터 DB 없음)
-- LLM: Gemini API / 임베딩: 로컬 Snowflake arctic-embed-m v2.0 (ONNX int8, CPU)
-- 비동기 작업: FastAPI BackgroundTasks
-- 파일 저장소: S3 예정 (초기엔 더미)
+글 추출, 임베딩, 요건 매칭, 자소서 첨삭, 모의 면접, 챗봇을 맡습니다. [Spring 서버](../PROOF_back/README.md)만 이 서버를 부르며, `X-Internal-Key` 헤더로 확인합니다.
+서비스 전체 소개와 화면은 [프로젝트 README](../README.md)에 있습니다.
 
-## 실행 방법 (Windows 기준)
+**개발 기간** 2026.11.26 ~ 2026.12.28
 
-```powershell
-# 1. 가상환경 생성·활성화
+## 기술 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| 언어와 프레임워크 | Python 3.12, FastAPI |
+| LLM | Gemini API (`gemini-3.5-flash-lite`, 막히면 `gemini-3.5-flash`, `gemini-3.1-flash-lite` 순서로 전환) |
+| 임베딩 | Snowflake arctic-embed-m v2.0 (ONNX int8, 내 컴퓨터 CPU에서 실행) |
+| DB | PostgreSQL + pgvector (벡터 전용 DB 없음) |
+| 문서 처리 | PyMuPDF, langchain-text-splitters |
+| 운영과 테스트 | Prometheus 지표, pytest |
+
+## API
+
+| 주소 | 하는 일 |
+|---|---|
+| `POST /embedding/documents` | 자료의 글을 뽑아 문단으로 나누고 벡터로 저장 |
+| `POST /embedding/postings` | 공고에서 요건을 뽑고 벡터로 저장 |
+| `POST /rag/recommendations` | 내 자료와 가까운 공고 추천 |
+| `POST /rag/posting-match` | 공고 하나와 내 자료를 요건별로 비교 |
+| `POST /feedback` | 자소서 첨삭 |
+| `POST /experience/extract` | 자료를 경험별로 정리 |
+| `POST /ocr/posting` | 공고 파일에서 입력 칸에 들어갈 내용 읽기 |
+| `POST /ocr/business-registration` | 사업자등록증 읽기 |
+| `POST /interview/questions`, `/grade`, `/feedback` | 모의 면접 질문 고르기, 답변 채점, 종합 평가 |
+| `POST /interview/speech`, `/transcription` | 질문 읽어 주기, 음성 답변 받아쓰기 |
+| `POST /chat` | 챗봇이 할 일과 검색어 고르기 |
+| `GET /health`, `/metrics` | 서버 상태, Prometheus 지표 |
+
+Gemini는 모두 `core/gemini.py`를 거쳐 부릅니다. 모델마다 3번까지 시도하고, 동시에 3건까지만 보내며, 전체 시간은 90초로 제한합니다.
+
+## 실행 방법
+
+**준비물**: Python 3.12, 켜져 있는 PostgreSQL, Gemini API 키
+
+테이블은 Spring 서버가 만듭니다. DB가 비어 있다면 [백엔드 실행 방법](../PROOF_back/README.md#실행-방법)을 먼저 따라 해 주세요.
+
+### 1. 패키지 설치
+
+```bash
 python -m venv .venv
-.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
-
-# 2. 패키지 설치
+.venv\Scripts\activate            # macOS, Linux: source .venv/bin/activate
 pip install -r requirements.txt
-
-# 3. 환경 변수 작성
-#    .env.example을 복사해 .env를 만들고 값을 채웁니다. (.env는 커밋되지 않습니다)
-copy .env.example .env          # macOS/Linux: cp .env.example .env
-
-# 4. 커밋 전 비밀값 검사 훅 설치 (최초 1회)
-pre-commit install
-
-# 5. 서버 실행
-uvicorn main:app --reload
 ```
 
-실행 후 http://127.0.0.1:8000/docs 에서 API 문서를 볼 수 있습니다.
+### 2. 임베딩 모델 받기
+
+[아래 설명](#임베딩-모델-snowflake-arctic-embed-m-v20-onnx-int8)의 명령으로 한 번만 받습니다 (약 330MB).
+
+### 3. `.env` 만들기
+
+이 폴더에 `.env` 파일을 만듭니다. 이 파일은 커밋되지 않습니다.
+
+```properties
+DATABASE_URL=postgresql://root:<DB 비밀번호>@localhost:5432/proof
+GEMINI_API_KEY=<Gemini API 키>
+```
+
+| 선택 항목 | 용도 |
+|---|---|
+| `GEMINI_API_KEY_2` | 두 번째 Gemini 키 |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS` | 기본 모델과 전환할 모델 (쉼표로 구분) |
+| `INTERNAL_API_KEY` | Spring과 같은 값. 비워 두면 확인하지 않음 (로컬용) |
+| `FILE_ENCRYPTION_KEYS`, `FILE_ENCRYPTION_ACTIVE_KEY` | Spring이 파일을 암호화할 때 쓰는 키와 같은 값 |
+
+### 4. 서버 켜기
+
+```bash
+python AppStart.py
+```
+
+http://127.0.0.1:8000/docs 에서 API 문서를 볼 수 있습니다.
+
+### 5. 모의 면접 질문 등록 (처음 한 번)
+
+```bash
+python -m interview.import_questions "interview/data/interview.json"
+```
+
+질문 5,250개를 DB에 넣습니다. DB를 새로 만들면 다시 등록해야 합니다.
+
+### 6. 테스트
+
+```bash
+python -m pytest
+```
+
+커밋 전에 비밀값이 섞였는지 검사하려면 `proof` 폴더에서 `pre-commit install -c PROOF_python/.pre-commit-config.yaml`을 한 번 실행합니다.
 
 ## 임베딩 모델 (Snowflake arctic-embed-m v2.0, ONNX int8)
 
@@ -60,32 +123,20 @@ hf download Snowflake/snowflake-arctic-embed-m-v2.0 onnx/model_quantized.onnx to
 
 받기가 거부되면 [토큰 설정](https://huggingface.co/settings/tokens)에서 Read 권한 토큰을 만들고 `hf auth login`으로 로그인한 뒤 다시 받습니다. 토큰은 코드나 README에 적지 않습니다.
 
-## 폴더 구조 (계획)
+## 폴더 구조
 
 ```
-.
-├─ main.py                  FastAPI 앱 진입점 (현재는 AppStart.py)
-├─ core/                    공통 설정
-│  ├─ config.py             .env 로딩 (pydantic-settings)
-│  ├─ security.py           X-Internal-Key 검증
-│  ├─ db.py                 PostgreSQL + pgvector 연결
-│  ├─ embedding.py          텍스트추출(pdf or 이미지), 임베딩
-│  └─ llm.py                Gemini 클라이언트
-├─ rag/                     공고·문서 RAG
-│  ├─ Controller.py         API 엔드포인트 (요청·응답)
-│  └─ Service.py            PDF 추출·청크 분할·임베딩·벡터 검색 로직
-├─ feedback/                자기소개서 피드백
-│  ├─ Controller.py         API 엔드포인트 (요청·응답)
-│  ├─ Service.py            Gemini 호출·피드백 생성 로직
-│  └─ prompts/
-│     └─feedback.txt
-├─ tests/                   pytest 테스트
-├─ eval/                    품질 평가 스크립트
-│  ├─ eval_search.py
-│  ├─ eval_feedback.py
-│  └─ samples/
-├─ .env.example
-├─ .pre-commit-config.yaml
-├─ requirements.txt
-└─ README.md
+PROOF_python/
+├─ AppStart.py        서버 시작, 내부 키 확인
+├─ core/              Gemini 호출, 파일 복호화, 지표
+├─ embedding/         글 추출, 문단 나누기, 임베딩
+├─ rag/               근거 검색, 요건 판정, 매칭률
+├─ feedback/          자소서 첨삭
+├─ experience/        경험 정리
+├─ ocr/               공고 파일과 사업자등록증 읽기
+├─ interview/         모의 면접, 음성, 질문 등록
+├─ chatbot/           챗봇
+├─ db/                DB 스키마 (참고용, 실제로는 Spring 쪽 파일을 사용)
+├─ eval/              품질 평가
+└─ tests/             테스트
 ```
